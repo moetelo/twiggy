@@ -54,17 +54,7 @@ export class DefinitionProvider {
         }
 
         if (cursorNode.type === 'variable') {
-            const cursorPosition = pointToPosition(cursorNode.startPosition);
-            const scopedVariables = document.getLocalsAt(cursorPosition);
-
-            const symbol = scopedVariables.find(x => x.name === cursorNode.text);
-
-            if (!symbol) return undefined;
-
-            return {
-                uri: document.uri,
-                range: symbol.nameRange,
-            };
+            return this.#resolveVariable(document, cursorNode);
         }
 
         if (cursorNode.type === 'property') {
@@ -77,15 +67,7 @@ export class DefinitionProvider {
                 importName,
                 params.position,
             );
-            if (!importedDocument) return undefined;
-
-            const macro = importedDocument.locals.macro.find(x => x.name === macroName);
-            if (!macro) return undefined;
-
-            return {
-                uri: importedDocument.uri,
-                range: macro.nameRange,
-            };
+            return macroDefinition(importedDocument, macroName);
         }
 
         const typeIdentifierNode = findParentByType(cursorNode, 'qualified_name');
@@ -102,6 +84,29 @@ export class DefinitionProvider {
         }
 
         return undefined;
+    }
+
+    async #resolveVariable(document: Document, node: SyntaxNode) {
+        const alias = node.parent?.type === 'as_operator' ? node.parent : null;
+        const statement = (alias ?? node).parent;
+        const source = statement?.type === 'from' ? statement.childForFieldName('expr') : null;
+
+        // In "from template import name as alias", template is still a local lookup.
+        if (source && !source.equals(node)) {
+            const name = alias ? alias.childForFieldName('left') : node;
+            if (!name) return undefined;
+            if (source.text === '_self') return macroDefinition(document, name.text);
+            if (source.type !== 'string') return undefined;
+
+            const target = await this.documentCache.resolveByTwigPath(getStringNodeValue(source));
+            return macroDefinition(target, name.text);
+        }
+
+        const variables = document.getLocalsAt(pointToPosition(node.startPosition));
+        const symbol = variables.find(x => x.name === node.text);
+        if (!symbol) return undefined;
+
+        return { uri: document.uri, range: symbol.nameRange };
     }
 
     async #resolveBlockIdentifier(
@@ -184,4 +189,12 @@ export class DefinitionProvider {
 
         return this.documentCache.resolveByTwigPath(document.locals.extends);
     }
+}
+
+function macroDefinition(document: Document | undefined, name: string) {
+    if (!document) return undefined;
+    const macro = document.locals.macro.find(x => x.name === name);
+    if (!macro) return undefined;
+
+    return { uri: document.uri, range: macro.nameRange };
 }
