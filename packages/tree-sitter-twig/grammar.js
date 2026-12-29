@@ -348,7 +348,9 @@ module.exports = grammar({
           ['is', 100],
           ['is not', 100],
           ['is divisible by', 100],
+          ['is not divisible by', 100],
           ['is same as', 100],
+          ['is not same as', 100],
           ['**', 200, 'right'],
           ['??', 300, 'right'],
           // https://nystudio107.com/docs/empty-coalesce

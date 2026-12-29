@@ -72,3 +72,51 @@ issue #18
         (property)))
     (source_elements
       (content))))
+
+==================
+is not same as with an unparenthesized argument (issue #66)
+==================
+{% if env() is not same as 'some_value' %}yes{% else %}no{% endif %}
+---
+(template
+  (if
+    (binary_expression
+      (call_expression
+        (function)
+        (arguments))
+      (string))
+    (source_elements
+      (content))
+    (source_elements
+      (content))))
+
+==================
+is not same as with a parenthesized argument
+==================
+{% if foo.attribute is not same as(false) %}...{% endif %}
+---
+(template
+  (if
+    (binary_expression
+      (member_expression
+        (variable)
+        (property))
+      (parenthesized_expression
+        (boolean)))
+    (source_elements
+      (content))))
+
+==================
+is not divisible by
+==================
+{% if loop.index is not divisible by 3 %}...{% endif %}
+---
+(template
+  (if
+    (binary_expression
+      (member_expression
+        (variable)
+        (property))
+      (number))
+    (source_elements
+      (content))))
